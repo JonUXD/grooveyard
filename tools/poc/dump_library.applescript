@@ -23,16 +23,16 @@ on run argv
 
 	set libCount to 0
 	set total to 0
-	set pids to {}
-	set names to {}
-	set artists to {}
-	set albumArtists to {}
-	set albums to {}
-	set years to {}
-	set trackNums to {}
-	set discNums to {}
-	set clouds to {}
-	set locs to {}
+	set pidList to {}
+	set nameList to {}
+	set artistList to {}
+	set albumArtistList to {}
+	set albumList to {}
+	set yearList to {}
+	set trackNumList to {}
+	set discNumList to {}
+	set cloudList to {}
+	set locList to {}
 
 	tell application "Music"
 		set lib to library playlist 1
@@ -42,30 +42,30 @@ on run argv
 		if total = 0 then return "# library tracks: 0 (empty library)"
 
 		-- Bulk property fetches: one Apple event per property instead of one per track.
-		set pids to my asList(persistent ID of (tracks 1 thru total of lib))
-		set names to my asList(name of (tracks 1 thru total of lib))
-		set artists to my asList(artist of (tracks 1 thru total of lib))
-		set albumArtists to my asList(album artist of (tracks 1 thru total of lib))
-		set albums to my asList(album of (tracks 1 thru total of lib))
-		set years to my asList(year of (tracks 1 thru total of lib))
-		set trackNums to my asList(track number of (tracks 1 thru total of lib))
-		set discNums to my asList(disc number of (tracks 1 thru total of lib))
+		set pidList to my asList(persistent ID of (tracks 1 thru total of lib))
+		set nameList to my asList(name of (tracks 1 thru total of lib))
+		set artistList to my asList(artist of (tracks 1 thru total of lib))
+		set albumArtistList to my asList(album artist of (tracks 1 thru total of lib))
+		set albumList to my asList(album of (tracks 1 thru total of lib))
+		set yearList to my asList(year of (tracks 1 thru total of lib))
+		set trackNumList to my asList(track number of (tracks 1 thru total of lib))
+		set discNumList to my asList(disc number of (tracks 1 thru total of lib))
 		try
-			set clouds to my asList(cloud status of (tracks 1 thru total of lib))
+			set cloudList to my asList(cloud status of (tracks 1 thru total of lib))
 		on error
-			set clouds to {}
+			set cloudList to {}
 		end try
 
 		-- `location` is missing for non-file tracks; try bulk first, fall back per track.
 		try
-			set locs to my asList(location of (tracks 1 thru total of lib))
+			set locList to my asList(location of (tracks 1 thru total of lib))
 		on error
-			set locs to {}
+			set locList to {}
 			repeat with i from 1 to total
 				try
-					set end of locs to (location of track i of lib)
+					set end of locList to (location of track i of lib)
 				on error
-					set end of locs to missing value
+					set end of locList to missing value
 				end try
 			end repeat
 		end try
@@ -73,7 +73,7 @@ on run argv
 
 	set out to "# library tracks: " & libCount & "  dumped: " & total & linefeed
 	repeat with i from 1 to total
-		set loc to item i of locs
+		set loc to item i of locList
 		set hfs to ""
 		set viaAlias to ""
 		set viaDirect to ""
@@ -109,15 +109,15 @@ on run argv
 		end if
 
 		set cloudText to ""
-		if (count of clouds) ≥ i then
+		if (count of cloudList) ≥ i then
 			try
-				set cloudText to (item i of clouds) as text
+				set cloudText to (item i of cloudList) as text
 			on error
 				set cloudText to "?"
 			end try
 		end if
 
-		set out to out & i & tab & my s(item i of pids) & tab & cloudText & tab & my s(item i of names) & tab & my s(item i of artists) & tab & my s(item i of albumArtists) & tab & my s(item i of albums) & tab & my s(item i of years) & tab & my s(item i of trackNums) & tab & my s(item i of discNums) & tab & hfs & tab & viaAlias & tab & viaDirect & tab & onDisk & linefeed
+		set out to out & i & tab & my s(item i of pidList) & tab & cloudText & tab & my s(item i of nameList) & tab & my s(item i of artistList) & tab & my s(item i of albumArtistList) & tab & my s(item i of albumList) & tab & my s(item i of yearList) & tab & my s(item i of trackNumList) & tab & my s(item i of discNumList) & tab & hfs & tab & viaAlias & tab & viaDirect & tab & onDisk & linefeed
 	end repeat
 	return out
 end run
