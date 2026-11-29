@@ -6,7 +6,7 @@
 ## Completed and verified
 - Environment: macOS 26.7.3 (25G342), Xcode 27.2 (27B52), Swift 6.3.3, arm64.
 - `swift build` succeeds. `swift test`: **19 XCTest tests, 0 failures** (13 DestinationPlanner, 6 NameSanitizer; synthetic data).
-- PoC `tools/poc/dump_library.applescript` run on the real library: 25-track sample, then full dumps (2928 tracks, ~2 min; 2902 tracks after the owner's cleanup, 1:07).
+- PoC `tools/poc/dump_library.applescript` run on the real library: 25-track sample, then full dumps (2928 tracks, ~2 min; 2897 tracks and 1 unavailable at the last dump, ~1 min; the last one was fixed afterwards, not re-dumped).
 - Location conversion: direct `POSIX path of` and `as alias` both succeeded for 2905/2905 tracks with a location; all files exist on disk; accents and 305 apostrophe paths fine.
 - Repo pushed to GitHub (private): commit `a8aec04` on `main`.
 
@@ -25,7 +25,7 @@ See `DEVELOPMENT_LOG.md`, entry 2026-11-29 (path strategy, Album Artist fallback
 - `osascript tools/poc/dump_library.applescript [N] > /tmp/poc*.tsv` → see findings in `PROJECT_STATUS.md`
 
 ## Known issues
-- 7 tracks still report no file location (cause unconfirmed: missing file vs streaming). The PoC does not read track `kind` yet.
+- Earlier no-location tracks (cause unconfirmed: missing file vs streaming) have since been fixed in Music; the PoC does not read track `kind` yet.
 - Planner has not been run on real library data.
 - Not yet tested: Swift Music reader, copier, SHA-256 verification, UI, packaging.
 
