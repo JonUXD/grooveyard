@@ -132,6 +132,22 @@ Rules:
 - Do not add redundant artist names to every normal track filename.
 - Do not include bitrate, sample rate, codec, Music IDs, or other technical metadata in folder or file names.
 
+### Folder styles (configurable, decided 2026-11-30)
+
+The layout above is the **default** ("Year first"). The user can change it in the app. A layout is a `NamingScheme` (`Sources/ExporterCore/NamingScheme.swift`) built from independent choices:
+
+1. **Folder levels**: `Artist > Album > Song` (default), `Album > Song` (no artist folder, e.g. `2023 - COWBOYS DE LA A3/01 - Title.mp3`), or `Song only` (one flat `Music/` folder).
+2. **Artist folder** (only with an artist level): always the Album Artist. No options.
+3. **Album folder name** (only with an album level): `2023 - Album`, `(2023) Album`, `Album (2023)`, `Album`, or `Artist - Album`. A missing year reads `Unknown Year` in year formats.
+4. **Song file name**: track number `01 - Title` / `01 Title` / `01. Title` / none; content `Title`, `Artist - Title`, `Album - Title`, or `Artist - Album - Title`. An unset track number never produces `00`.
+5. **Disc folders** (on by default): `Disc N` subfolders only for albums with more than one real disc number. Ignored for `Song only`.
+
+Named presets (common conventions, not formal standards) fill in these choices: Year first (default), Album only no artist folder, Classic (Music, beets), Plex style, Jellyfin style, Picard style, Single folder (`Artist - Album`). The UI shows the preset that matches the current choices, or "Custom".
+
+Collision rules for every scheme, deterministic and case-insensitive/NFC-folded:
+- **Folder level:** when two different albums resolve to the same folder (typical without an artist level, e.g. two "Greatest Hits"), the album that sorts later by (album artist, album) gets ` (Album Artist)` added to its folder name, then ` (2)`, ` (3)` if still taken.
+- **File level:** first track keeps the name; later ones get ` (Track Artist)`, then ` (2)`, ` (3)`.
+
 ### Compilations
 
 Use Music's Album Artist field as the main folder rule. If Music identifies an album artist as `Various Artists`, the album will naturally be grouped under that folder.
@@ -191,6 +207,8 @@ The UI should make these visible:
 - destination folder;
 - export progress;
 - completed, skipped, and failed counts.
+
+**Source folders (decided 2026-11-30).** After scanning, the app lists the folders the track files live in, with a track count and a tick box each. Unticked folders are left out of the export (for example `~/Downloads` or a stray campaign folder). The *main folder* is the deepest directory holding more than half of all tracks (so any library folder works, not only `~/Music`); every track under it counts as one group. Other tracks are grouped by the folder that directly contains the file. The group with the most tracks is labelled main. Logic: `Sources/ExporterCore/SourceFolders.swift`. Tracks inside an excluded folder are removed from the plan, not reported as unavailable. The destination safety rule still applies to every folder that holds source tracks.
 
 A basic searchable or filterable track list is useful, but do not let UI complexity delay the working exporter.
 

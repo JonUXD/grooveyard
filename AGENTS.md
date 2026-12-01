@@ -18,7 +18,8 @@ Product: native macOS app that exports an Apple Music library into `Music/Album 
 - No destructive git commands without explicit approval.
 
 ## Architecture (keep these layers separate)
-- `Sources/ExporterCore` — pure Swift logic (models, name sanitizing, year selection, destination planning). No AppKit/SwiftUI/AppleScript. Must stay testable with `swift test`.
+- `Sources/ExporterCore` — pure Swift logic (models, name sanitizing, year selection, naming schemes, destination planning, library-output parsing, source-folder grouping). No AppKit/SwiftUI/AppleScript. Must stay testable with `swift test`.
+- `Sources/MusicReader` — reads Music via an `osascript` child process (macOS only, no UI). `Sources/music-scan` — read-only command line check of the real library (`swift run music-scan`).
 - Music access (AppleScript bridge + location conversion) — separate module/file group, not yet written.
 - File copier (temp-file copy, SHA-256 compare, cleanup) — not yet written.
 - SwiftUI app — thin; talks to the layers above.
@@ -30,4 +31,4 @@ Product: native macOS app that exports an Apple Music library into `Music/Album 
 - At each milestone end follow the checkpoint procedure in `SPECIFICATION.md` ("Checkpoint procedure") and update `PROJECT_STATUS.md`, `ROADMAP.md`, `DEVELOPMENT_LOG.md`, plus a new numbered file in `docs/checkpoints/`.
 
 ## Environment note
-Build/test needs a Mac with Xcode or Swift toolchain and Music.app. The first checkpoint was produced in a Linux sandbox with no Swift, so nothing in the repo has been compiled yet.
+Build/test needs a Mac with Xcode and Music.app. Verified environment: macOS 26.7.3, Xcode 27.2, Swift 6.3.3 (see `PROJECT_STATUS.md`). Code may be drafted on any machine, but only `swift build`, `swift test` and the Music scripts run on the Mac count as verification.
