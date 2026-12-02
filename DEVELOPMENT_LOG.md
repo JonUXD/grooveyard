@@ -36,7 +36,7 @@ Significant discoveries and decisions, newest last.
 - **UI:** mockup approved with a Folder levels builder (preset dropdown, three level cards, album/song options, live preview with collision notes) and a "Where your files are" card on the scan page.
 - **Decision — Trash (2026-11-30):** a track whose file is in a `.Trash`/`.Trashes` folder is reported as unavailable ("File is in the Trash") and never exported. Found when the first real scan showed one track in `~/.Trash`. First real runs: 2897 tracks read in about 10 s (PoC took about 2 min); fixing blank Album Artists in Music cut folders from 222 to 192 and adjusted names from 42 to 0.
 
-## 2026-12-01 — Checkpoint 005 (safe copier, M4; unverified)
+## 2026-12-01 — Checkpoint 004 (safe copier, M4; unverified)
 - **Environment:** written in a Linux sandbox while the developer was away; nothing compiled or run. Unattended-run reading of open questions: take the conservative option and record it here.
 - **Decision — separate target:** `ExporterEngine` (Foundation + CryptoKit) holds all file copying so `ExporterCore` stays pure. The engine is blocking; the app and the CLI call it off the main thread.
 - **Decision — copy method:** chunked copy (1 MiB) to a hidden temp file in the destination folder (`.musicexporter-partial-<uuid>`), flushed to disk, then (default) read back and compared by SHA-256 with the hash computed while reading the source, then `moveItem` to the final name. `moveItem` fails if the destination exists, so a file that appears meanwhile is reported as a conflict, never replaced. A half-written file therefore never carries its final name. Verification can be switched off (`verifyAfterCopy: false`). Caveat: a read-back may be served from the OS cache, so it proves the bytes written match, not necessarily what the device stored; the SHA-256 acceptance check (spec section 11) is still done by hand with `shasum -a 256` in M6.
@@ -51,3 +51,14 @@ Significant discoveries and decisions, newest last.
 - **Not done on purpose:** parallel copying (USB players are slower with parallel writes), resume of half-copied files (they are deleted and redone), deleting files from the destination (exporter, not a sync tool), artwork or tag handling.
 - **Verified (2026-12-01 evening):** 70 tests pass. Real batch of 20 files copied and re-run: all "already present" (the engine only says that after matching size and SHA-256). Artwork present. Destination folder must exist before the run (design choice, not a bug).
 
+
+## 2026-12-01 — Checkpoint 006 (SwiftUI app, M5; unverified)
+- **Environment:** Linux sandbox again, nothing compiled. First job on the Mac: `swift build && swift test`.
+- **Decision — structure:** all screens and state live in a library target `ExporterUI` (so `swift build` checks them and tests could reach them); `MusicExporterApp` is a tiny executable (`swift run MusicExporterApp`) for development; the Xcode app target will contain only a `@main` file importing `ExporterUI`.
+- **Decision — one `AppModel`** (`@MainActor ObservableObject`) holds scan results, selection, scheme, plan, destination checks and export progress. Reading Music, planning, preflight and copying run off the main thread; planning restarts (previous task cancelled) whenever folders, artists or the scheme change.
+- **Decision — selection:** artists come from Album Artist, else Artist, else "Unknown Artist" (same rule as the artist folder), grouped case/NFC-insensitively. Unticking a source folder or artist removes those tracks from the plan. Only tracks with a file can be selected.
+- **Decision — Preview** shows at most 300 lines of the folder tree plus "...and N more folders"; the full plan is still what gets copied.
+- **Decision — destination:** picked with a folder panel; must already exist; export goes into `<chosen>/Music`. The overlap guard gets every library folder from the full scan.
+- **Decision — duplicates in the destination:** skip-only for the MVP (identical = already there, different = conflict, never overwritten). A "keep both" option is post-MVP.
+- **Decision — macOS 13 minimum** (SwiftUI window and formatting APIs).
+- **Open risk:** Automation permission when the osascript child process runs inside a signed `.app` (the prompt may name `osascript` or not appear). Test in the Xcode build; fall back to in-process `NSAppleScript` if needed.

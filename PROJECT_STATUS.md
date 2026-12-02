@@ -1,6 +1,6 @@
 # PROJECT_STATUS
 
-Updated: 2026-12-01 · Checkpoint 005 · Phase: Local MVP. Milestones 1–4 verified on the Mac; SwiftUI app (M5) next
+Updated: 2026-12-01 · Checkpoint 006 · Phase: Local MVP. Milestones 1–4 verified on the Mac; SwiftUI app (M5) written, not yet compiled
 
 ## Environment (verified)
 macOS 26.7.3 (25G342), arm64 · Xcode 27.2 (27B52) · Swift 6.3.3 · repo: github.com/JonUXD/apple-music-exporter (private), branch `main`.
@@ -18,7 +18,8 @@ macOS 26.7.3 (25G342), arm64 · Xcode 27.2 (27B52) · Swift 6.3.3 · repo: githu
 | Source folders | `Sources/ExporterCore/SourceFolders.swift` | **Tested**; real library shows one main folder (plus a trashed track, now excluded). |
 | CLI | `Sources/music-scan/main.swift` | **Verified**: counts, unavailable reasons, folders, plan file, split-album report, `--export-to` dry run and `--copy` with `--max-files`. The destination folder must already exist (by design). |
 | Safe copier | `Sources/ExporterEngine/*`, `Tests/ExporterEngineTests/*` | **Verified 2026-12-01**: 26 engine tests pass (70 tests in total, 0 failures). Real batch of 20 files copied to `/tmp/export-test`; a second run reported all 20 "already present" (same size and SHA-256 as the sources); artwork present in copies. Not tried by choice: the overlap-guard command on the real library (covered by unit tests). |
-| SwiftUI app, `.app`, `.dmg`, user README | — | Not started |
+| SwiftUI app (M5) | `Sources/ExporterUI/*`, `Sources/MusicExporterApp/*`, `Sources/ExporterCore/LibrarySelection.swift`, `PlanTree.swift` | **Written in a Linux sandbox, never compiled.** Four screens (Scan, Select, Preview, Export) over one `AppModel`. Run with `swift run MusicExporterApp`. New tests `SelectionAndTreeTests.swift` (10) not yet run. |
+| Xcode app target, `.app`, `.dmg`, user README | — | Not started (steps in checkpoint 006) |
 | UI mockup | clickable artifact (not in repo) | Approved 2026-11-30: Scan, Select (folder style builder), Preview, Export |
 
 ## Real-library findings (first Swift scans, 2026-11-30)
@@ -37,9 +38,11 @@ macOS 26.7.3 (25G342), arm64 · Xcode 27.2 (27B52) · Swift 6.3.3 · repo: githu
 ## Known issues / open questions
 - Cause of the earlier `unknown` no-location tracks (missing file vs streaming) was never confirmed; PoC does not yet read the track `kind`. The library currently has no unavailable tracks, so the "unavailable" path needs a synthetic or temporary test case.
 - Embedded artwork: source files have none; Music shows artwork from its own cache. Exported copies carry only embedded art (see log).
-- `Package.swift` deployment target (macOS 12) is provisional.
+- Deployment target is now macOS 13 (needed for SwiftUI `windowResizability`, `Format` styles). Provisional.
+- Open risk: Automation prompt attribution when the osascript child process runs inside a signed `.app` (check in the Xcode build, M5/M7).
 
 ## Next task
-1. M5: SwiftUI app (Xcode app project using this package), following the approved mockup: Scan (with source-folder tick boxes), Select (folder levels builder), Preview, Export (progress, cancel, summary). Off-main-thread scanning and copying via async wrappers.
-2. Decide in M5 how the signed `.app` gets the Automation permission (osascript child process vs in-process scripting).
-3. M6: full-library test against spec section 11 (including `shasum -a 256` comparisons on a larger batch and a real player).
+1. Build and test M5 on the Mac: `swift build`, `swift test`, then `swift run MusicExporterApp`. Fix compile errors (expected: a few, nothing has been compiled).
+2. Walk through the app on the real library: Scan -> Select -> Preview -> choose an existing empty test folder -> Export.
+3. Create the Xcode app target (checkpoint 006) and test the Automation prompt there.
+4. M6: full-library test against spec section 11 (including `shasum -a 256` comparisons on a larger batch and a real player). M7: sign, notarise, `.dmg`.
