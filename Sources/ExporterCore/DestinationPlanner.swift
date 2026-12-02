@@ -4,7 +4,7 @@ public struct PlannedExport: Equatable, Sendable {
     public let track: TrackRecord
     /// Path relative to the user-chosen destination, always starting with "Music/".
     public let relativePath: String
-    /// Human-readable note when the path was adjusted (folder or file collision).
+    /// Human-readable note when the path was adjusted (collision handling).
     public let note: String?
 }
 
@@ -23,8 +23,8 @@ public struct ExportPlan: Equatable, Sendable {
 /// Turns normalized track records into destination paths. Pure and deterministic:
 /// the same input set always yields the same plan, regardless of input order.
 ///
-/// Layout is driven by a `NamingScheme` (structure, album format, number format,
-/// song content, disc folders). See `SPECIFICATION.md` §5.
+/// The layout comes from a `NamingScheme`. The default scheme gives
+/// Music/<Album Artist>/<YYYY - Album>/[Disc N/]<NN - Title>.<ext>
 public struct DestinationPlanner {
     public static let rootFolderName = "Music"
     public static let unknownArtist = "Unknown Artist"
@@ -35,8 +35,10 @@ public struct DestinationPlanner {
     private let scheme: NamingScheme
     private let yearSelector: AlbumYearSelecting
 
-    public init(scheme: NamingScheme = NamingScheme(),
-                yearSelector: AlbumYearSelecting = MusicYearSelector()) {
+    public init(
+        scheme: NamingScheme = .yearFirst,
+        yearSelector: AlbumYearSelecting = MusicYearSelector()
+    ) {
         self.scheme = scheme
         self.yearSelector = yearSelector
     }
@@ -44,13 +46,6 @@ public struct DestinationPlanner {
     private struct AlbumKey: Hashable {
         let artist: String
         let album: String
-    }
-
-    private struct AlbumPlacement {
-        /// "Music", plus artist folder, plus (possibly adjusted) album folder.
-        let folderParts: [String]
-        /// Note to attach to every track in this album when the folder name was adjusted.
-        let folderNote: String?
     }
 
     public func plan(_ tracks: [TrackRecord]) -> ExportPlan {
@@ -75,8 +70,7 @@ public struct DestinationPlanner {
             if seenSources.insert(t.sourcePath ?? "").inserted { unique.append(t) } else { duplicates.append(t) }
         }
 
-        // Group into albums by (sanitized Album Artist fallback, sanitized album title),
-        // both folded for case-insensitive grouping.
+        // Group into albums (by case-insensitive sanitized artist folder + album title).
         var groups: [AlbumKey: [TrackRecord]] = [:]
         var displayNames: [AlbumKey: (artist: String, album: String)] = [:]
         for t in unique {
@@ -89,73 +83,53 @@ public struct DestinationPlanner {
             if displayNames[key] == nil { displayNames[key] = (artist, album) }
         }
 
-        // Deterministic order regardless of input order.
-        let orderedKeys = groups.keys.sorted { ($0.artist, $0.album) < ($1.artist, $1.album) }
-
-        // Decide the full folder path for each album, resolving folder-name collisions
-        // only when they would produce the same full path (i.e. no artist level).
-        var placements: [AlbumKey: AlbumPlacement] = [:]
-        var usedFolderFolds: Set<String> = []
-
-        for key in orderedKeys {
-            guard let group = groups[key], let names = displayNames[key] else { continue }
-            let yearText = yearSelector.year(for: group).map { String($0) } ?? Self.unknownYear
-
-            var parts = [Self.rootFolderName]
-            if scheme.hasArtistFolder { parts.append(names.artist) }
-
-            var folderNote: String? = nil
-            if scheme.hasAlbumFolder {
-                let natural = Self.albumFolderName(
-                    albumFormat: scheme.albumFormat,
-                    artist: names.artist,
-                    album: names.album,
-                    yearText: yearText)
-                parts.append(natural)
-
-                let fullPath = parts.joined(separator: "/")
-                if usedFolderFolds.contains(Self.fold(fullPath)) {
-                    let alt = NameSanitizer.sanitize(
-                        "\(natural) (\(names.artist))",
-                        fallback: "\(natural) (\(Self.unknownArtist))")
-                    var candidate = parts
-                    candidate[candidate.count - 1] = alt
-                    var candidatePath = candidate.joined(separator: "/")
-                    if !usedFolderFolds.contains(Self.fold(candidatePath)) {
-                        parts = candidate
-                        folderNote = "Folder collision: album artist added to folder name"
-                    } else {
-                        var n = 2
-                        while true {
-                            candidate[candidate.count - 1] = "\(alt) (\(n))"
-                            candidatePath = candidate.joined(separator: "/")
-                            if !usedFolderFolds.contains(Self.fold(candidatePath)) { break }
-                            n += 1
-                        }
-                        parts = candidate
-                        folderNote = "Folder collision: album artist added to folder name"
-                    }
-                }
-                usedFolderFolds.insert(Self.fold(parts.joined(separator: "/")))
-            }
-
-            placements[key] = AlbumPlacement(folderParts: parts, folderNote: folderNote)
-        }
-
-        // Build file paths, resolving file-name collisions per album.
-        var usedFilePaths = Set<String>()
+        var used = Set<String>()
+        var usedDirs: [String: AlbumKey] = [:]
         var items: [PlannedExport] = []
 
+        let orderedKeys = groups.keys.sorted { ($0.artist, $0.album) < ($1.artist, $1.album) }
         for key in orderedKeys {
-            guard let group = groups[key], let placement = placements[key] else { continue }
+            guard let group = groups[key], let names = displayNames[key] else { continue }
+
+            let year = yearSelector.year(for: group)
+            var dirParts: [String] = [Self.rootFolderName]
+            var dirNote: String? = nil
+
+            if scheme.hasArtistFolder { dirParts.append(names.artist) }
+            if scheme.hasAlbumFolder {
+                var albumFolder = Self.albumFolderName(
+                    scheme: scheme, album: names.album, artist: names.artist, year: year)
+
+                // Folder-level collision: two different albums resolving to the same folder
+                // (typical without an artist level, e.g. two "Greatest Hits"). The later album
+                // in the deterministic order gets the artist added, then a number.
+                let prefix = dirParts.joined(separator: "/")
+                func dirKey(_ name: String) -> String { Self.fold(prefix + "/" + name) }
+                if let owner = usedDirs[dirKey(albumFolder)], owner != key {
+                    let withArtist = NameSanitizer.sanitize(
+                        "\(albumFolder) (\(names.artist))", fallback: albumFolder)
+                    var candidate = withArtist
+                    var n = 2
+                    while let o = usedDirs[dirKey(candidate)], o != key {
+                        candidate = NameSanitizer.sanitize("\(withArtist) (\(n))", fallback: withArtist)
+                        n += 1
+                    }
+                    albumFolder = candidate
+                    dirNote = candidate == withArtist
+                        ? "Folder collision: album artist added to folder name"
+                        : "Folder collision: numeric suffix added to folder name"
+                }
+                usedDirs[dirKey(albumFolder)] = key
+                dirParts.append(albumFolder)
+            }
 
             let discs = Set(group.map { $0.discNumber }.filter { $0 > 0 })
-            let multiDisc = scheme.discFolders && scheme.hasAlbumFolder && discs.count > 1
+            let useDiscFolders = scheme.hasAlbumFolder && scheme.discFolders && discs.count > 1
 
             let ordered = group.sorted { Self.sortKey($0) < Self.sortKey($1) }
             for t in ordered {
-                var dir = placement.folderParts
-                if multiDisc && t.discNumber > 0 { dir.append("Disc \(t.discNumber)") }
+                var dir = dirParts
+                if useDiscFolders && t.discNumber > 0 { dir.append("Disc \(t.discNumber)") }
                 let dirPath = dir.joined(separator: "/")
 
                 let base = Self.baseName(for: t, scheme: scheme)
@@ -163,14 +137,14 @@ public struct DestinationPlanner {
                 func full(_ b: String) -> String { dirPath + "/" + b + ext }
 
                 var chosen = full(base)
-                var note: String? = placement.folderNote
+                var note: String? = dirNote
 
-                if usedFilePaths.contains(Self.fold(chosen)) {
+                if used.contains(Self.fold(chosen)) {
                     var resolved = false
                     let artist = t.artist.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !artist.isEmpty {
                         let alt = NameSanitizer.sanitize("\(base) (\(artist))", fallback: base)
-                        if !usedFilePaths.contains(Self.fold(full(alt))) {
+                        if !used.contains(Self.fold(full(alt))) {
                             chosen = full(alt)
                             note = "Name collision: track artist added to filename"
                             resolved = true
@@ -179,7 +153,7 @@ public struct DestinationPlanner {
                     var n = 2
                     while !resolved {
                         let alt = "\(base) (\(n))"
-                        if !usedFilePaths.contains(Self.fold(full(alt))) {
+                        if !used.contains(Self.fold(full(alt))) {
                             chosen = full(alt)
                             note = "Name collision: numeric suffix added"
                             resolved = true
@@ -187,7 +161,7 @@ public struct DestinationPlanner {
                         n += 1
                     }
                 }
-                usedFilePaths.insert(Self.fold(chosen))
+                used.insert(Self.fold(chosen))
                 items.append(PlannedExport(track: t, relativePath: chosen, note: note))
             }
         }
@@ -198,7 +172,7 @@ public struct DestinationPlanner {
 
     // MARK: - Naming rules (each isolated so it is easy to change)
 
-    /// Album Artist, else track Artist, else "Unknown Artist". Sanitized.
+    /// Album Artist, else track Artist, else "Unknown Artist".
     static func artistFolder(for t: TrackRecord) -> String {
         let pick = [t.albumArtist, t.artist]
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -206,62 +180,56 @@ public struct DestinationPlanner {
         return NameSanitizer.sanitize(pick, fallback: unknownArtist)
     }
 
-    /// Album title with "Unknown Album" fallback (NOT yet sanitized; folder builders sanitize).
     static func albumTitle(for t: TrackRecord) -> String {
         let a = t.album.trimmingCharacters(in: .whitespacesAndNewlines)
         return a.isEmpty ? unknownAlbum : a
     }
 
-    /// Builds the album folder name for one of the five formats, then sanitizes it.
-    static func albumFolderName(albumFormat: NamingScheme.AlbumFormat,
-                                artist: String,
-                                album: String,
-                                yearText: String) -> String {
-        let sanitizedAlbum = NameSanitizer.sanitize(album, fallback: unknownAlbum)
+    /// Album folder name from the scheme. A missing year reads "Unknown Year" in every
+    /// year-bearing format; formats without a year ignore it.
+    static func albumFolderName(scheme: NamingScheme, album: String, artist: String, year: Int?) -> String {
+        let y = year.map { String($0) } ?? unknownYear
         let raw: String
-        switch albumFormat {
-        case .yearDashName:   raw = "\(yearText) - \(sanitizedAlbum)"
-        case .parenYearName:  raw = "(\(yearText)) \(sanitizedAlbum)"
-        case .nameParenYear:  raw = "\(sanitizedAlbum) (\(yearText))"
-        case .name:           raw = sanitizedAlbum
-        case .artistDashName: raw = "\(artist) - \(sanitizedAlbum)"
+        switch scheme.albumFormat {
+        case .yearDashName: raw = "\(y) - \(album)"
+        case .parenYearName: raw = "(\(y)) \(album)"
+        case .nameParenYear: raw = "\(album) (\(y))"
+        case .name: raw = album
+        case .artistDashName: raw = "\(artist) - \(album)"
         }
         return NameSanitizer.sanitize(raw, fallback: unknownAlbum)
     }
 
-    /// File stem from number format + song content. Unset track number never yields a fake "00".
+    /// File name without extension, from the scheme. The number prefix is skipped when the
+    /// track number is unset (never "00 - "). Each part is sanitized on its own, then the
+    /// whole name is capped again so a long composed name still fits.
     static func baseName(for t: TrackRecord, scheme: NamingScheme) -> String {
         let title = NameSanitizer.sanitize(t.name, fallback: untitled)
-
-        let artistName: String = {
-            let a = t.artist.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !a.isEmpty { return NameSanitizer.sanitize(a, fallback: unknownArtist) }
-            let aa = t.albumArtist.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !aa.isEmpty { return NameSanitizer.sanitize(aa, fallback: unknownArtist) }
-            return unknownArtist
-        }()
-        let albumName = NameSanitizer.sanitize(albumTitle(for: t), fallback: unknownAlbum)
+        let trackArtist = NameSanitizer.sanitize(
+            t.artist.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? artistFolder(for: t) : t.artist,
+            fallback: unknownArtist)
+        let album = NameSanitizer.sanitize(albumTitle(for: t), fallback: unknownAlbum)
 
         let content: String
         switch scheme.songContent {
-        case .title:            content = title
-        case .artistTitle:      content = "\(artistName) - \(title)"
-        case .albumTitle:       content = "\(albumName) - \(title)"
-        case .artistAlbumTitle: content = "\(artistName) - \(albumName) - \(title)"
+        case .title: content = title
+        case .artistTitle: content = "\(trackArtist) - \(title)"
+        case .albumTitle: content = "\(album) - \(title)"
+        case .artistAlbumTitle: content = "\(trackArtist) - \(album) - \(title)"
         }
 
-        let numberText: String? = {
-            guard t.trackNumber > 0 else { return nil }
+        var prefix = ""
+        if t.trackNumber > 0 {
             let n = String(t.trackNumber)
-            return n.count < 2 ? "0" + n : n
-        }()
-
-        switch scheme.numberFormat {
-        case .dash:  return numberText.map { "\($0) - \(content)" } ?? content
-        case .space: return numberText.map { "\($0) \(content)" } ?? content
-        case .dot:   return numberText.map { "\($0). \(content)" } ?? content
-        case .none:  return content
+            let padded = n.count < 2 ? "0" + n : n
+            switch scheme.numberFormat {
+            case .dash: prefix = padded + " - "
+            case .space: prefix = padded + " "
+            case .dot: prefix = padded + ". "
+            case .none: prefix = ""
+            }
         }
+        return NameSanitizer.sanitize(prefix + content, fallback: untitled)
     }
 
     /// Source extension, restricted to letters/digits, original case kept.

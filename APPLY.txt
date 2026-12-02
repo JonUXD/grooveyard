@@ -1,5 +1,0 @@
-Unzip over the repo root (same folder as Package.swift). It only adds or replaces the files listed; it does not touch ExporterCoreTests.swift or tools/poc.
-Then:
-  swift build
-  swift test 2>&1 | grep -E "Executed|error|failed"
-  swift run music-scan --limit 25

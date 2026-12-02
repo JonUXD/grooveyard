@@ -6,7 +6,8 @@ Exports tracks from Apple Music (Music.app) into `Music/Album Artist/YYYY - Albu
 
 ## What exists today
 - `Sources/ExporterCore` — naming schemes, destination planning, library parsing, source folders (Swift package). First 19 tests verified on a Mac; later additions (checkpoint 003) not yet run.
-- `Sources/MusicReader`, `Sources/music-scan` — Music reader and command line scan (written, not yet run).
+- `Sources/MusicReader`, `Sources/music-scan` — Music reader and command line scan (verified on a real library).
+- `Sources/ExporterEngine` — safe copier (written, not yet run on the Mac).
 - `tools/poc/dump_library.applescript` — read-only script that dumps the Music library and tests path conversion. Verified on a ~2900-track library.
 - `tools/export_context.py` — bundles the repo's text files into one file for pasting into a chat model.
 

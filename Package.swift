@@ -9,6 +9,7 @@ let package = Package(
     products: [
         .library(name: "ExporterCore", targets: ["ExporterCore"]),
         .library(name: "MusicReader", targets: ["MusicReader"]),
+        .library(name: "ExporterEngine", targets: ["ExporterEngine"]),
         .executable(name: "music-scan", targets: ["music-scan"])
     ],
     targets: [
@@ -16,8 +17,11 @@ let package = Package(
         .target(name: "ExporterCore"),
         // Reads Music through osascript (macOS only). No UI.
         .target(name: "MusicReader", dependencies: ["ExporterCore"]),
-        // Read-only command line check of the real library.
-        .executableTarget(name: "music-scan", dependencies: ["ExporterCore", "MusicReader"]),
-        .testTarget(name: "ExporterCoreTests", dependencies: ["ExporterCore"])
+        // Safe copier: temp file, SHA-256 check, atomic rename, no overwrite. Foundation + CryptoKit only.
+        .target(name: "ExporterEngine", dependencies: ["ExporterCore"]),
+        // Command line check of the real library; copies only with an explicit --copy.
+        .executableTarget(name: "music-scan", dependencies: ["ExporterCore", "MusicReader", "ExporterEngine"]),
+        .testTarget(name: "ExporterCoreTests", dependencies: ["ExporterCore"]),
+        .testTarget(name: "ExporterEngineTests", dependencies: ["ExporterEngine", "ExporterCore"])
     ]
 )

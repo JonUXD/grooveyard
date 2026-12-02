@@ -1,6 +1,7 @@
 import Foundation
 import ExporterCore
 import MusicReader
+import ExporterEngine
 
 // music-scan: read-only command line check of the real library (Milestone 3).
 // It never copies, moves or changes any music file and never writes inside a source folder.
@@ -17,6 +18,10 @@ func usage() -> Never {
       --exclude-folder PATH  leave out tracks stored in this folder (repeatable; use the path
                              printed under "Where the files are")
       --plan-out FILE        write the full plan as TSV (default: /tmp/music-scan-plan.tsv)
+      --export-to FOLDER     check where the plan would be written (DRY RUN: nothing is copied).
+                             FOLDER must be outside your music folders; files go to FOLDER/Music/...
+      --copy                 with --export-to: really copy the files (never overwrites)
+      --max-files N          with --export-to: use only the first N planned files (small test batch)
       --help
     """)
     exit(2)
@@ -27,6 +32,9 @@ var schemeID = "year-first"
 var noDiscFolders = false
 var excluded = Set<String>()
 var planOut = "/tmp/music-scan-plan.tsv"
+var exportTo: String? = nil
+var doCopy = false
+var maxFiles: Int? = nil
 
 var args = Array(CommandLine.arguments.dropFirst())
 while !args.isEmpty {
@@ -41,8 +49,16 @@ while !args.isEmpty {
     case "--no-disc-folders": noDiscFolders = true
     case "--exclude-folder": excluded.insert(value())
     case "--plan-out": planOut = value()
+    case "--export-to": exportTo = value()
+    case "--copy": doCopy = true
+    case "--max-files": maxFiles = Int(value())
     default: usage()
     }
+}
+
+if doCopy && exportTo == nil {
+    print("--copy needs --export-to FOLDER.")
+    usage()
 }
 
 guard let preset = NamingScheme.presets.first(where: { $0.id == schemeID }) else {
@@ -153,4 +169,82 @@ do {
     print("\nFull plan written to \(planOut)")
 } catch {
     print("\nCould not write \(planOut): \(error.localizedDescription)")
+}
+
+// 6. Export check / copy (only with --export-to; copying only with --copy)
+if let target = exportTo {
+    func megabytes(_ b: Int64) -> String { String(format: "%.1f MB", Double(b) / 1_048_576) }
+
+    var exportPlan = plan
+    if let n = maxFiles { exportPlan.items = Array(plan.items.prefix(max(0, n))) }
+
+    let destination = URL(fileURLWithPath: (target as NSString).expandingTildeInPath)
+    let engine = ExportEngine()
+    print("\n== Export \(doCopy ? "COPY" : "dry run") to \(destination.path)/Music ==")
+
+    do {
+        let libraryFolders = folders.folders.map { $0.path } // whole library, even folders left out of this export
+        let pre = try engine.preflight(plan: exportPlan, destination: destination, protectedFolders: libraryFolders)
+        print("Files in this export:   \(pre.fileCount)")
+        print("Space needed:           \(megabytes(pre.bytesNeeded))")
+        if let free = pre.bytesAvailable { print("Space available:        \(megabytes(free))") }
+
+        if !doCopy {
+            let entries = engine.dryRun(plan: exportPlan, destination: destination)
+            func n(_ s: DryRunStatus) -> Int { entries.filter { $0.status == s }.count }
+            print("Would copy:             \(n(.willCopy))")
+            print("Already there (same size): \(n(.existsSameSize))")
+            print("Would conflict (differs):  \(n(.conflictDifferentSize))")
+            print("Source missing:         \(n(.sourceMissing))")
+            print("Unsafe path:            \(n(.unsafePath))")
+            print("\nDry run only. Nothing was copied. Add --copy to copy these files.")
+        } else {
+            installCancelHandler()
+            let started = Date()
+            let summary = try engine.run(
+                plan: exportPlan,
+                destination: destination,
+                protectedFolders: libraryFolders,
+                progress: { p in
+                    if p.completed % 100 == 0 || p.completed == p.total {
+                        print("  \(p.completed)/\(p.total)  \(megabytes(p.bytesCopied)) copied")
+                    }
+                },
+                isCancelled: { cancelRequested })
+            let seconds = Date().timeIntervalSince(started)
+
+            print("\nCopied:           \(summary.copied)  (\(megabytes(summary.bytesCopied)), \(String(format: "%.1f", seconds)) s)")
+            print("Already present:  \(summary.alreadyPresent)")
+            print("Conflicts:        \(summary.conflicts)  (not overwritten)")
+            print("Failed:           \(summary.failed)")
+            print("Cancelled:        \(summary.cancelled)")
+            if summary.staleFilesRemoved > 0 { print("Old partial files removed: \(summary.staleFilesRemoved)") }
+
+            var report = "persistentID\tdestination\toutcome\tdetail\n"
+            for r in summary.results {
+                let outcome: String
+                var detail = ""
+                switch r.outcome {
+                case .copied: outcome = "copied"
+                case .alreadyPresent: outcome = "already-present"
+                case .conflict(let m): outcome = "conflict"; detail = m
+                case .failed(let m): outcome = "failed"; detail = m
+                case .cancelled: outcome = "cancelled"
+                }
+                report += [r.persistentID, clean(r.relativePath), outcome, clean(detail)].joined(separator: "\t") + "\n"
+            }
+            let reportPath = "/tmp/music-scan-export-report.tsv"
+            try? report.write(toFile: reportPath, atomically: true, encoding: .utf8)
+            print("Report written to \(reportPath)")
+            for r in summary.results {
+                switch r.outcome {
+                case .conflict(let m), .failed(let m): print("  \(r.relativePath): \(m)")
+                default: break
+                }
+            }
+        }
+    } catch {
+        print("ERROR: \(error.localizedDescription)")
+        exit(1)
+    }
 }

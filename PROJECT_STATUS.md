@@ -1,6 +1,6 @@
 # PROJECT_STATUS
 
-Updated: 2026-11-30 · Checkpoint 003 · Phase: Local MVP, Milestones 1–2 done; naming schemes and Music reader written, not yet run on the Mac
+Updated: 2026-12-01 · Checkpoint 005 · Phase: Local MVP. Milestones 1–4 verified on the Mac; SwiftUI app (M5) next
 
 ## Environment (verified)
 macOS 26.7.3 (25G342), arm64 · Xcode 27.2 (27B52) · Swift 6.3.3 · repo: github.com/JonUXD/apple-music-exporter (private), branch `main`.
@@ -13,12 +13,18 @@ macOS 26.7.3 (25G342), arm64 · Xcode 27.2 (27B52) · Swift 6.3.3 · repo: githu
 | Music scripting PoC | `tools/poc/dump_library.applescript` | **Tested** on the real library: 25-track sample and full 2928-track dump (about 1–2 min). Read-only. |
 | Location → POSIX path | (PoC columns) | **Verified** in AppleScript: `POSIX path of loc` and `POSIX path of (loc as alias)` both work on 2905/2905 tracks that have a location; all files exist; accents and apostrophes fine. Swift implementation not written. |
 | Context bundler | `tools/export_context.py` | Tested in a Linux sandbox and committed; not run on the Mac. |
-| Naming schemes | `Sources/ExporterCore/NamingScheme.swift`, `DestinationPlanner.swift` | 🟡 **Written, unverified**: levels, album/song formats, presets, folder-level collisions; about 20 new tests. Run `swift test`. The original 19 tests are unchanged. |
-| Music reader + parser | `Sources/MusicReader/MusicReader.swift`, `Sources/ExporterCore/LibraryParser.swift` | 🟡 **Written, unverified**: `osascript` child process, bulk fetches, RS/US-separated output, unavailable-track reasons from class/kind/cloud status. |
-| Source folders | `Sources/ExporterCore/SourceFolders.swift` | 🟡 **Written, unverified**: main folder = deepest directory with more than half the tracks; per-folder counts; exclusion filter. |
-| CLI | `Sources/music-scan/main.swift` | 🟡 **Written, unverified**: `swift run music-scan` prints counts, unavailable reasons, source folders and the plan; writes the plan to `/tmp/music-scan-plan.tsv`. |
-| Copier, SwiftUI app, `.app`, `.dmg`, user README | — | Not started |
+| Naming schemes | `Sources/ExporterCore/NamingScheme.swift`, `DestinationPlanner.swift` | **Tested** on the Mac (20 tests) and on the real library: year-first and album-only plans look right. |
+| Music reader + parser | `Sources/MusicReader/MusicReader.swift`, `Sources/ExporterCore/LibraryParser.swift` | **Verified** on the real library: 2897 tracks read in about 8-11 s. Trash handling written after the last run (tests not yet run). |
+| Source folders | `Sources/ExporterCore/SourceFolders.swift` | **Tested**; real library shows one main folder (plus a trashed track, now excluded). |
+| CLI | `Sources/music-scan/main.swift` | **Verified**: counts, unavailable reasons, folders, plan file, split-album report, `--export-to` dry run and `--copy` with `--max-files`. The destination folder must already exist (by design). |
+| Safe copier | `Sources/ExporterEngine/*`, `Tests/ExporterEngineTests/*` | **Verified 2026-12-01**: 26 engine tests pass (70 tests in total, 0 failures). Real batch of 20 files copied to `/tmp/export-test`; a second run reported all 20 "already present" (same size and SHA-256 as the sources); artwork present in copies. Not tried by choice: the overlap-guard command on the real library (covered by unit tests). |
+| SwiftUI app, `.app`, `.dmg`, user README | — | Not started |
 | UI mockup | clickable artifact (not in repo) | Approved 2026-11-30: Scan, Select (folder style builder), Preview, Export |
+
+## Real-library findings (first Swift scans, 2026-11-30)
+- 2897 tracks read in 8-11 s (PoC: about 2 min). All had a file. One track's file was in `~/.Trash`; Music still listed it. Decision: trashed files are unavailable.
+- Setting Album Artist on split albums in Music cut folders from 222 to 192 and adjusted names from 42 to 0. Some albums show year 1970 (bad year metadata in Music).
+- 12-13 Music entries point to a file already listed (duplicate sources, exported once).
 
 ## Real-library findings (from PoC)
 - Full library read: 2928 tracks at first dump; 2897 at the last dump after the owner cleaned up the library. Not limited to a selection.
@@ -34,6 +40,6 @@ macOS 26.7.3 (25G342), arm64 · Xcode 27.2 (27B52) · Swift 6.3.3 · repo: githu
 - `Package.swift` deployment target (macOS 12) is provisional.
 
 ## Next task
-1. On the Mac: `swift build`, `swift test` (expect the 19 old tests plus the new ones), then `swift run music-scan --limit 25`, then the full library.
-2. Review the printed source folders and the plan file (`/tmp/music-scan-plan.tsv`) for each preset, especially `album-only` (folder collisions) before any copy code is written.
-3. Fix whatever the first compile or run shows. Then M4 (safe copier).
+1. M5: SwiftUI app (Xcode app project using this package), following the approved mockup: Scan (with source-folder tick boxes), Select (folder levels builder), Preview, Export (progress, cancel, summary). Off-main-thread scanning and copying via async wrappers.
+2. Decide in M5 how the signed `.app` gets the Automation permission (osascript child process vs in-process scripting).
+3. M6: full-library test against spec section 11 (including `shasum -a 256` comparisons on a larger batch and a real player).

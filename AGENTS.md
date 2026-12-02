@@ -19,7 +19,7 @@ Product: native macOS app that exports an Apple Music library into `Music/Album 
 
 ## Architecture (keep these layers separate)
 - `Sources/ExporterCore` — pure Swift logic (models, name sanitizing, year selection, naming schemes, destination planning, library-output parsing, source-folder grouping). No AppKit/SwiftUI/AppleScript. Must stay testable with `swift test`.
-- `Sources/MusicReader` — reads Music via an `osascript` child process (macOS only, no UI). `Sources/music-scan` — read-only command line check of the real library (`swift run music-scan`).
+- `Sources/MusicReader` — reads Music via an `osascript` child process (macOS only, no UI). `Sources/ExporterEngine` — the safe copier (Foundation + CryptoKit; no UI). `Sources/music-scan` — command line check of the real library (`swift run music-scan`); it copies only with an explicit `--export-to FOLDER --copy`.
 - Music access (AppleScript bridge + location conversion) — separate module/file group, not yet written.
 - File copier (temp-file copy, SHA-256 compare, cleanup) — not yet written.
 - SwiftUI app — thin; talks to the layers above.
