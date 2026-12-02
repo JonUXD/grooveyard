@@ -3,7 +3,7 @@
 **Phase:** Local MVP. **Objective:** Milestone 5, the SwiftUI app. **Spec:** §3 (screens), §5 (folder styles), §7 (source folders). Previous: checkpoint 005 (safe copier, verified).
 
 ## Status
-Written in a Linux sandbox without a Swift toolchain. **Nothing has been compiled or run.** Expect a few compile errors on the first build.
+Written in a Linux sandbox without a Swift toolchain, then **verified on the Mac 2026-12-02**: `swift build` clean on the first try, all tests pass, and the developer tried the app window and screens (`swift run` stays running while the window is open).
 
 ## Written this session
 - `Sources/ExporterCore/LibrarySelection.swift`: artists list and the selection rule (folders + artists).
