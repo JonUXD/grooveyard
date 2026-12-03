@@ -6,3 +6,6 @@ DerivedData/
 *.app
 project_context.txt
 xcuserdata/
+build/
+dist/
+xcuserdata/
