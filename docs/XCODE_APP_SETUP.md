@@ -39,7 +39,7 @@ Written 2026-12-02. Tested with Xcode 27.2 on macOS 26.7. Menu names may differ 
 ## 4. App settings
 1. Click the project (blue icon) > target `Music Exporter` > **General**: set Minimum Deployments to macOS **13.0**.
 2. **Signing & Capabilities**: delete the **App Sandbox** capability (the trash/minus icon). Reason: the app reads Music through a script and copies files anywhere the user chooses; the sandbox would block that. Revisit when distributing (Milestone 7).
-3. **Info** tab > add a row `Privacy - AppleEvents Sales Usage Description` (key `NSAppleEventsUsageDescription`) with the value: `Music Exporter reads your library from Music. Nothing is changed.`
+3. **Info** tab > add a row `Privacy - AppleEvents Sending Usage Description` (key `NSAppleEventsUsageDescription`) with the value: `Music Exporter reads your library from Music. Nothing is changed.`
 4. Signing: "Sign to Run Locally" or your personal team is fine for local use.
 
 ## 5. Run and check
