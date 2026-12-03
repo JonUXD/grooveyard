@@ -88,6 +88,10 @@ struct ExportView: View {
                     StatCard(value: Format.bytes(s.bytesCopied), label: "Written")
                 }
                 problemsCard(s)
+                if s.appleDoubleFilesRemoved > 0 {
+                    Text("Removed \(s.appleDoubleFilesRemoved) hidden helper files macOS created on the drive.")
+                        .font(.system(size: 13)).foregroundColor(Theme.secondaryText)
+                }
                 if s.staleFilesRemoved > 0 {
                     Text("Removed \(s.staleFilesRemoved) unfinished temporary files from an earlier run.")
                         .font(.system(size: 13)).foregroundColor(Theme.secondaryText)

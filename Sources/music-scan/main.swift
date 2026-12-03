@@ -219,6 +219,7 @@ if let target = exportTo {
             print("Failed:           \(summary.failed)")
             print("Cancelled:        \(summary.cancelled)")
             if summary.staleFilesRemoved > 0 { print("Old partial files removed: \(summary.staleFilesRemoved)") }
+            if summary.appleDoubleFilesRemoved > 0 { print("Hidden ._ helper files removed: \(summary.appleDoubleFilesRemoved)") }
 
             var report = "persistentID\tdestination\toutcome\tdetail\n"
             for r in summary.results {

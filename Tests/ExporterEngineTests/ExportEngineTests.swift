@@ -187,6 +187,25 @@ final class ExportEngineTests: XCTestCase {
         XCTAssertTrue(partialFiles(under: player).isEmpty)
     }
 
+    func testAppleDoubleHelperFilesAreRemovedOnlyNextToARealFile() throws {
+        let folder = player.appendingPathComponent("Music/Artist/2020 - Album")
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("song".utf8).write(to: folder.appendingPathComponent("01 - Song.mp3"))
+        try Data("meta".utf8).write(to: folder.appendingPathComponent("._01 - Song.mp3"))
+        try Data("odd".utf8).write(to: folder.appendingPathComponent("._lonely.txt")) // no twin: kept
+        let outside = player.appendingPathComponent("._outside.mp3")                  // not below Music: kept
+        try Data("x".utf8).write(to: outside)
+        try Data("x".utf8).write(to: player.appendingPathComponent("outside.mp3"))
+
+        let removed = ExportEngine.removeAppleDoubleFiles(in: player.appendingPathComponent("Music"))
+
+        XCTAssertEqual(removed, 1)
+        XCTAssertTrue(fm.fileExists(atPath: folder.appendingPathComponent("01 - Song.mp3").path))
+        XCTAssertFalse(fm.fileExists(atPath: folder.appendingPathComponent("._01 - Song.mp3").path))
+        XCTAssertTrue(fm.fileExists(atPath: folder.appendingPathComponent("._lonely.txt").path))
+        XCTAssertTrue(fm.fileExists(atPath: outside.path))
+    }
+
     // MARK: safety checks
 
     func testDestinationInsideTheLibraryIsRefused() throws {

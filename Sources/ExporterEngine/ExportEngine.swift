@@ -33,6 +33,8 @@ public struct ExportSummary: Equatable, Sendable {
     public var bytesCopied: Int64
     /// Leftover `.musicexporter-partial-*` files from an earlier interrupted run that were removed.
     public var staleFilesRemoved: Int
+    /// Hidden `._name` helper files that macOS wrote next to our copies on FAT/exFAT drives, removed at the end.
+    public var appleDoubleFilesRemoved: Int = 0
 
     public var copied: Int { count { $0 == .copied } }
     public var alreadyPresent: Int { count { $0 == .alreadyPresent } }
@@ -181,14 +183,17 @@ public struct ExportEngine: Sendable {
                 }
                 break
             }
-            let (outcome, written) = process(item, destination: destination, isCancelled: isCancelled)
+            let (outcome, written) = autoreleasepool { process(item, destination: destination, isCancelled: isCancelled) }
             bytes += written
             results.append(ExportItemResult(
                 persistentID: item.track.persistentID, relativePath: item.relativePath, outcome: outcome))
             progress?(ExportProgress(
                 completed: index + 1, total: total, currentPath: item.relativePath, bytesCopied: bytes))
         }
-        return ExportSummary(results: results, bytesCopied: bytes, staleFilesRemoved: removed)
+        let tidied = Self.removeAppleDoubleFiles(
+            in: destination.appendingPathComponent(DestinationGuard.rootFolderName))
+        return ExportSummary(
+            results: results, bytesCopied: bytes, staleFilesRemoved: removed, appleDoubleFilesRemoved: tidied)
     }
 
     // MARK: - One file
@@ -279,10 +284,15 @@ public struct ExportEngine: Sendable {
         var written: Int64 = 0
         while true {
             if isCancelled() { throw ExportError.cancelled }
-            guard let data = try input.read(upToCount: FileHasher.chunkSize), !data.isEmpty else { break }
-            hasher.update(data: data)
-            try output.write(contentsOf: data)
-            written += Int64(data.count)
+            // Drain the autorelease pool after every chunk, otherwise memory grows to the total size copied.
+            let finished: Bool = try autoreleasepool {
+                guard let data = try input.read(upToCount: FileHasher.chunkSize), !data.isEmpty else { return true }
+                hasher.update(data: data)
+                try output.write(contentsOf: data)
+                written += Int64(data.count)
+                return false
+            }
+            if finished { break }
         }
         try output.synchronize()
         return (FileHasher.hex(hasher.finalize()), written)
@@ -302,6 +312,55 @@ public struct ExportEngine: Sendable {
         var removed = 0
         for url in stale where (try? fm.removeItem(at: url)) != nil { removed += 1 }
         return removed
+    }
+
+    /// On FAT/exFAT drives macOS stores extra file information in hidden `._name` files next to each file.
+    /// They are not music, and some players list them as broken tracks. Removes `._name` only when `name`
+    /// itself exists in the same folder, so an unrelated file that happens to start with `._` is left alone.
+    /// Only ever looks below `root` (the `Music` folder we write to). Returns how many were removed.
+    ///
+    /// Reads folders with `readdir` (like `find` does): Foundation's `FileManager` enumerators hide `._` files.
+    @discardableResult
+    public static func removeAppleDoubleFiles(in root: URL) -> Int {
+        var removed = 0
+        var pending = [root.path]
+        while let folder = pending.popLast() {
+            var names: [String] = []
+            var subfolders: [String] = []
+            for (name, isFolder) in listDirectory(folder) {
+                let path = folder + "/" + name
+                if isFolder { subfolders.append(path) } else { names.append(name) }
+            }
+            pending.append(contentsOf: subfolders)
+            let present = Set(names)
+            for name in names where name.hasPrefix("._") && name.count > 2 {
+                guard present.contains(String(name.dropFirst(2))) else { continue }
+                if unlink(folder + "/" + name) == 0 { removed += 1 }
+            }
+        }
+        return removed
+    }
+
+    /// Entries of one folder as (name, isFolder). Symbolic links count as files, so they are never followed.
+    private static func listDirectory(_ path: String) -> [(String, Bool)] {
+        guard let dir = opendir(path) else { return [] }
+        defer { closedir(dir) }
+        var entries: [(String, Bool)] = []
+        while let entry = readdir(dir) {
+            let name = withUnsafePointer(to: &entry.pointee.d_name) { tuplePointer in
+                tuplePointer.withMemoryRebound(to: CChar.self, capacity: MemoryLayout.size(ofValue: tuplePointer.pointee)) {
+                    String(cString: $0)
+                }
+            }
+            if name == "." || name == ".." { continue }
+            var isFolder = entry.pointee.d_type == UInt8(DT_DIR)
+            if entry.pointee.d_type == UInt8(DT_UNKNOWN) {
+                var info = stat()
+                isFolder = lstat(path + "/" + name, &info) == 0 && (info.st_mode & S_IFMT) == S_IFDIR
+            }
+            entries.append((name, isFolder))
+        }
+        return entries
     }
 
     /// Planned paths must be relative, under `Music/`, and free of `.` / `..` components.

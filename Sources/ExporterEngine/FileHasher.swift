@@ -16,8 +16,14 @@ public enum FileHasher {
         var hasher = SHA256()
         while true {
             if isCancelled() { throw ExportError.cancelled }
-            guard let data = try handle.read(upToCount: chunkSize), !data.isEmpty else { break }
-            hasher.update(data: data)
+            // The pool is drained after every chunk. Without it, each chunk read stays allocated until the
+            // whole (long, synchronous) export ends, so memory grows to the size of all files copied.
+            let finished: Bool = try autoreleasepool {
+                guard let data = try handle.read(upToCount: chunkSize), !data.isEmpty else { return true }
+                hasher.update(data: data)
+                return false
+            }
+            if finished { break }
         }
         return hex(hasher.finalize())
     }

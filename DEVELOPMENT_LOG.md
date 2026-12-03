@@ -62,3 +62,13 @@ Significant discoveries and decisions, newest last.
 - **Decision — duplicates in the destination:** skip-only for the MVP (identical = already there, different = conflict, never overwritten). A "keep both" option is post-MVP.
 - **Decision — macOS 13 minimum** (SwiftUI window and formatting APIs).
 - **Open risk:** Automation permission when the osascript child process runs inside a signed `.app` (the prompt may name `osascript` or not appear). Test in the Xcode build; fall back to in-process `NSAppleScript` if needed.
+
+## 2026-12-02 — Memory growth during a big export (fix)
+- **Finding:** exporting about 29 GB made the app use about 29 GB of memory (macOS "out of application memory", app paused). Cause: the copy and hash loops run synchronously on one background thread and never drained their autorelease pool, so every 1 MiB chunk read stayed allocated until the export finished. Small tests (20 files) hid it.
+- **Fix:** `autoreleasepool` around every chunk (copy and SHA-256 loops) and around each file in the run loop. Memory should now stay near the size of one chunk. To verify on the next big export: Activity Monitor, Memory column for the app, should stay in the tens of MB.
+- **Lesson:** M6 must watch memory on a large export, not only correctness.
+
+## 2026-12-02 — First full-library export (M6 start) and `._` helper files
+- **Result:** full library exported to a SanDisk USB stick (exFAT/FAT type): 2882 files on the stick, equal to the plan; no `.musicexporter-partial` leftovers; export finished after the memory fix. (Spot checks and player test: to be recorded.)
+- **Finding:** macOS wrote a hidden `._name` helper file next to every copied file on the USB stick (2634 of them while counting mid-run). They are not music and some MP3 players list them as broken tracks. Removed by hand with `find ... -name '._*' -type f -delete`.
+- **Decision:** the app now removes them itself at the end of every export (`ExportEngine.removeAppleDoubleFiles`), only below `<destination>/Music`, and only when the real file with the same name sits next to it. The summary shows how many were removed. Disk-level files (`.Spotlight-V100`, `.Trashes`, `.fseventsd`) are macOS's and are left alone.
