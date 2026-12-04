@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<g transform="translate(512 512) scale(1.15) translate(-512 -512)">
+  <!-- USB stick: connector on top, rounded body below -->
+  <path fill="#FFFFFF" d="M422 222 H602 V322 H626 A56 56 0 0 1 682 378 V746 A56 56 0 0 1 626 802 H398 A56 56 0 0 1 342 746 V378 A56 56 0 0 1 398 322 H422 Z"/>
+  <!-- connector pins -->
+  <rect x="450" y="252" width="36" height="44" rx="8" fill="#115E59"/>
+  <rect x="538" y="252" width="36" height="44" rx="8" fill="#115E59"/>
+  <!-- vinyl record sitting in the stick -->
+  <circle cx="512" cy="574" r="140" fill="#115E59"/>
+  <circle cx="512" cy="574" r="116" fill="#16807A"/>
+  <circle cx="512" cy="574" r="94" fill="#115E59"/>
+  <!-- warm label -->
+  <circle cx="512" cy="574" r="56" fill="#F5B83D"/>
+  <circle cx="512" cy="574" r="10" fill="#FFFFFF"/>
+</g>
+</svg>

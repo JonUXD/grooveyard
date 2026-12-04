@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 /// The whole window: step list on the left, current screen on the right.
 public struct RootView: View {
@@ -40,9 +41,10 @@ private struct Sidebar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
-                Image(systemName: "music.note.list")
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundColor(Theme.accent)
+                // The app's own icon (a generic icon when run from Terminal with `swift run`).
+                Image(nsImage: NSApplication.shared.applicationIconImage)
+                    .resizable()
+                    .frame(width: 36, height: 36)
                 Text("Music Exporter").font(.system(size: 17, weight: .bold))
             }
             .padding(.bottom, 18)

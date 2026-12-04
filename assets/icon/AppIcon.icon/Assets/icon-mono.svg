@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<g transform="translate(512 512) scale(1.15) translate(-512 -512)">
+  <!-- stick silhouette with the pins and the record cut out, then the record label as a solid disc -->
+  <path fill="#000000" fill-rule="evenodd" d="M422 222 H602 V322 H626 A56 56 0 0 1 682 378 V746 A56 56 0 0 1 626 802 H398 A56 56 0 0 1 342 746 V378 A56 56 0 0 1 398 322 H422 Z
+    M450 252 H486 V296 H450 Z M538 252 H574 V296 H538 Z
+    M652 574 A140 140 0 1 0 372 574 A140 140 0 1 0 652 574 Z"/>
+  <circle cx="512" cy="574" r="94" fill="#000000"/>
+</g>
+</svg>
