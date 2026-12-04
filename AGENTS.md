@@ -1,6 +1,6 @@
 # AGENTS.md — permanent instructions for AI coding agents
 
-Product: native macOS app that exports an Apple Music library into `Music/Album Artist/YYYY - Album/NN - Title.ext` for a generic MP3 player. Full requirements: `SPECIFICATION.md` (source of truth; do not silently change goals).
+Product: **Grooveyard**, a native macOS app that exports an Apple Music library into `Music/Album Artist/YYYY - Album/NN - Title.ext` for a generic MP3 player. Full requirements: `SPECIFICATION.md` (source of truth; do not silently change goals).
 
 ## Start of every session
 1. Read this file, then `PROJECT_STATUS.md`, `ROADMAP.md`, and the latest file in `docs/checkpoints/`.

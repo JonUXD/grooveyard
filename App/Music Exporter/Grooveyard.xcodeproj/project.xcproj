@@ -18,21 +18,21 @@
   ],
   "files": [
     { "path": "Music-Exporter-Info.plist" },
-    { "kind": "folder", "path": "Music Exporter", "target-membership": [ "Music Exporter" ] },
+    { "kind": "folder", "path": "Music Exporter", "target-membership": [ "Grooveyard" ] },
     { "kind": "group", "name": "Frameworks" },
     {
       "kind": "group",
       "name": "Products",
       "children": [
-        { "path": "<PRODUCTS>/Music Exporter.app", "id": "000000000000000000000120", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/Grooveyard.app", "id": "000000000000000000000120", "type": "wrapper.application", "index": false },
       ],
     },
   ],
   "targets": [
     {
-      "name": "Music Exporter",
+      "name": "Grooveyard",
       "id": "000000000000000100000000",
-      "product": "Products/Music Exporter.app",
+      "product": "Products/Grooveyard.app",
       "product-type": "application",
       "build-phases": [
         "compile-sources",
