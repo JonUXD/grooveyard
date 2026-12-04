@@ -78,6 +78,12 @@ enum Format {
     static func bytes(_ n: Int64) -> String {
         ByteCountFormatter.string(fromByteCount: n, countStyle: .file)
     }
+    static func duration(_ seconds: TimeInterval) -> String {
+        let f = DateComponentsFormatter()
+        f.unitsStyle = .abbreviated
+        f.allowedUnits = seconds >= 3600 ? [.hour, .minute] : (seconds >= 60 ? [.minute, .second] : [.second])
+        return f.string(from: max(1, seconds.rounded())) ?? "\(Int(seconds)) s"
+    }
     static func number(_ n: Int) -> String {
         n.formatted(.number)
     }

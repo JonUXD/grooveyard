@@ -22,6 +22,9 @@ func usage() -> Never {
                              FOLDER must be outside your music folders; files go to FOLDER/Music/...
       --copy                 with --export-to: really copy the files (never overwrites)
       --max-files N          with --export-to: use only the first N planned files (small test batch)
+      --quick                with --copy: skip files already there with the same size and date
+                             (default: compare checksums, slow over USB)
+      --no-verify            with --copy: do not read each new copy back (faster, less safe)
       --help
     """)
     exit(2)
@@ -35,6 +38,8 @@ var planOut = "/tmp/music-scan-plan.tsv"
 var exportTo: String? = nil
 var doCopy = false
 var maxFiles: Int? = nil
+var quick = false
+var noVerify = false
 
 var args = Array(CommandLine.arguments.dropFirst())
 while !args.isEmpty {
@@ -52,6 +57,8 @@ while !args.isEmpty {
     case "--export-to": exportTo = value()
     case "--copy": doCopy = true
     case "--max-files": maxFiles = Int(value())
+    case "--quick": quick = true
+    case "--no-verify": noVerify = true
     default: usage()
     }
 }
@@ -179,7 +186,7 @@ if let target = exportTo {
     if let n = maxFiles { exportPlan.items = Array(plan.items.prefix(max(0, n))) }
 
     let destination = URL(fileURLWithPath: (target as NSString).expandingTildeInPath)
-    let engine = ExportEngine()
+    let engine = ExportEngine(verifyAfterCopy: !noVerify, quickCompare: quick)
     print("\n== Export \(doCopy ? "COPY" : "dry run") to \(destination.path)/Music ==")
 
     do {
@@ -219,6 +226,7 @@ if let target = exportTo {
             print("Failed:           \(summary.failed)")
             print("Cancelled:        \(summary.cancelled)")
             if summary.staleFilesRemoved > 0 { print("Old partial files removed: \(summary.staleFilesRemoved)") }
+            print(String(format: "Took %.0f s, %.2f GB written", summary.duration, Double(summary.bytesCopied) / 1_073_741_824))
             if summary.appleDoubleFilesRemoved > 0 { print("Hidden ._ helper files removed: \(summary.appleDoubleFilesRemoved)") }
 
             var report = "persistentID\tdestination\toutcome\tdetail\n"

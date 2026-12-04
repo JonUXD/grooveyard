@@ -206,6 +206,39 @@ final class ExportEngineTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: outside.path))
     }
 
+    func testQuickCompareTrustsSizeAndModificationTime() throws {
+        let track = try makeTrack("q")
+        let p = plan([track])
+        _ = try ExportEngine().run(plan: p, destination: player)
+        let dest = URL(fileURLWithPath: ExportEngine.destinationPath(for: p.items[0], in: player))
+        let size = Int(ExportEngine.fileSize(atPath: dest.path) ?? 0)
+        // Same size, different content, same modification time as the source.
+        let date = Date(timeIntervalSince1970: 1_600_000_000)
+        try Data(repeating: 0x41, count: size).write(to: dest)
+        try fm.setAttributes([.modificationDate: date], ofItemAtPath: dest.path)
+        try fm.setAttributes([.modificationDate: date], ofItemAtPath: track.sourcePath!)
+
+        let quick = try ExportEngine(quickCompare: true).run(plan: p, destination: player)
+        XCTAssertEqual(quick.alreadyPresent, 1)
+        let full = try ExportEngine().run(plan: p, destination: player)
+        XCTAssertEqual(full.conflicts, 1) // the full check still catches it, and nothing is overwritten
+    }
+
+    func testQuickCompareFallsBackToContentWhenTimesDiffer() throws {
+        let track = try makeTrack("r")
+        let p = plan([track])
+        _ = try ExportEngine().run(plan: p, destination: player)
+        let dest = URL(fileURLWithPath: ExportEngine.destinationPath(for: p.items[0], in: player))
+        try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_000_000_000)], ofItemAtPath: dest.path)
+        let same = try ExportEngine(quickCompare: true).run(plan: p, destination: player)
+        XCTAssertEqual(same.alreadyPresent, 1) // identical content is still recognised
+        let size = Int(ExportEngine.fileSize(atPath: dest.path) ?? 0)
+        try Data(repeating: 0x42, count: size).write(to: dest)
+        try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_000_000_000)], ofItemAtPath: dest.path)
+        let different = try ExportEngine(quickCompare: true).run(plan: p, destination: player)
+        XCTAssertEqual(different.conflicts, 1) // times differ, so content is compared and the difference is found
+    }
+
     // MARK: safety checks
 
     func testDestinationInsideTheLibraryIsRefused() throws {

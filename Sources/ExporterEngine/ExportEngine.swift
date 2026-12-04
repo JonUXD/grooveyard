@@ -35,6 +35,8 @@ public struct ExportSummary: Equatable, Sendable {
     public var staleFilesRemoved: Int
     /// Hidden `._name` helper files that macOS wrote next to our copies on FAT/exFAT drives, removed at the end.
     public var appleDoubleFilesRemoved: Int = 0
+    /// Seconds from the start of the run (after the checks) to the end, including the final tidy-up.
+    public var duration: TimeInterval = 0
 
     public var copied: Int { count { $0 == .copied } }
     public var alreadyPresent: Int { count { $0 == .alreadyPresent } }
@@ -87,8 +89,15 @@ public struct ExportEngine: Sendable {
     /// Read each copy back and compare its SHA-256 with the source before the final rename.
     public let verifyAfterCopy: Bool
 
-    public init(verifyAfterCopy: Bool = true) {
+    /// Quick check for files that are already at the destination: same size and a modification time within
+    /// 2 seconds (we copy the original's time onto each copy; FAT stores 2 s steps) count as "already there"
+    /// without reading either file. Anything else still gets the full SHA-256 comparison. Off by default;
+    /// the app turns it on so repeat exports of a big library do not re-read tens of GB over USB.
+    public let quickCompare: Bool
+
+    public init(verifyAfterCopy: Bool = true, quickCompare: Bool = false) {
         self.verifyAfterCopy = verifyAfterCopy
+        self.quickCompare = quickCompare
     }
 
     // MARK: - Preflight and dry run
@@ -167,6 +176,7 @@ public struct ExportEngine: Sendable {
     ) throws -> ExportSummary {
         _ = try preflight(
             plan: plan, destination: destination, protectedFolders: protectedFolders, availableSpace: availableSpace)
+        let startedAt = Date()
 
         let removed = Self.removeStalePartialFiles(
             in: destination.appendingPathComponent(DestinationGuard.rootFolderName))
@@ -192,8 +202,10 @@ public struct ExportEngine: Sendable {
         }
         let tidied = Self.removeAppleDoubleFiles(
             in: destination.appendingPathComponent(DestinationGuard.rootFolderName))
-        return ExportSummary(
+        var summary = ExportSummary(
             results: results, bytesCopied: bytes, staleFilesRemoved: removed, appleDoubleFilesRemoved: tidied)
+        summary.duration = Date().timeIntervalSince(startedAt)
+        return summary
     }
 
     // MARK: - One file
@@ -262,6 +274,10 @@ public struct ExportEngine: Sendable {
         let b = Self.fileSize(atPath: dest.path)
         guard a == b else {
             return .conflict("A different file with this name already exists (size differs). Not overwritten")
+        }
+        if quickCompare, let t1 = Self.modificationDate(atPath: source.path),
+           let t2 = Self.modificationDate(atPath: dest.path), abs(t1.timeIntervalSince(t2)) <= 2 {
+            return .alreadyPresent
         }
         let sourceHash = try FileHasher.sha256(of: source, isCancelled: isCancelled)
         let destHash = try FileHasher.sha256(of: dest, isCancelled: isCancelled)
@@ -373,6 +389,10 @@ public struct ExportEngine: Sendable {
 
     static func destinationPath(for item: PlannedExport, in destination: URL) -> String {
         destination.path + "/" + item.relativePath
+    }
+
+    static func modificationDate(atPath path: String) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
     }
 
     static func fileSize(atPath path: String) -> Int64? {

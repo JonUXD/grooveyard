@@ -90,6 +90,10 @@ public final class AppModel: ObservableObject {
     @Published private(set) var destinationError: String?
 
     // Export
+    /// Read every new copy back and compare checksums (safer, slower).
+    @Published var verifyCopies = true
+    /// Treat files already on the drive with the same size and time as done, without re-reading them.
+    @Published var quickCheck = true
     @Published private(set) var exportPhase: ExportPhase = .idle
     @Published private(set) var progress: ExportProgress?
     @Published private(set) var summary: ExportSummary?
@@ -299,11 +303,12 @@ public final class AppModel: ObservableObject {
         let flag = CancelFlag()
         cancelFlag = flag
         let protected = folders.map { $0.path }
+        let engine = ExportEngine(verifyAfterCopy: verifyCopies, quickCompare: quickCheck)
 
         Task.detached(priority: .userInitiated) { [weak self] in
             var lastUpdate = Date.distantPast
             do {
-                let result = try ExportEngine().run(
+                let result = try engine.run(
                     plan: plan,
                     destination: destination,
                     protectedFolders: protected,

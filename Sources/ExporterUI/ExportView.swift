@@ -30,6 +30,11 @@ struct ExportView: View {
                 }
                 Text("Existing files are never overwritten or deleted.")
                     .font(.system(size: 13)).foregroundColor(Theme.secondaryText)
+                Divider().padding(.vertical, 4)
+                Toggle("Skip files already on the drive with the same size and date (fast)", isOn: $model.quickCheck)
+                    .toggleStyle(.checkbox)
+                Toggle("Check every new copy after writing it (safer, slower)", isOn: $model.verifyCopies)
+                    .toggleStyle(.checkbox)
             }
             .card(padding: 22)
             HStack {
@@ -88,6 +93,8 @@ struct ExportView: View {
                     StatCard(value: Format.bytes(s.bytesCopied), label: "Written")
                 }
                 problemsCard(s)
+                Text("Took \(Format.duration(s.duration)). \(Format.bytes(s.bytesCopied)) written.")
+                    .font(.system(size: 13)).foregroundColor(Theme.secondaryText)
                 if s.appleDoubleFilesRemoved > 0 {
                     Text("Removed \(s.appleDoubleFilesRemoved) hidden helper files macOS created on the drive.")
                         .font(.system(size: 13)).foregroundColor(Theme.secondaryText)

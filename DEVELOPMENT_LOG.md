@@ -72,3 +72,10 @@ Significant discoveries and decisions, newest last.
 - **Result:** full library exported to a SanDisk USB stick (exFAT/FAT type): 2882 files on the stick, equal to the plan; no `.musicexporter-partial` leftovers; export finished after the memory fix. (Spot checks and player test: to be recorded.)
 - **Finding:** macOS wrote a hidden `._name` helper file next to every copied file on the USB stick (2634 of them while counting mid-run). They are not music and some MP3 players list them as broken tracks. Removed by hand with `find ... -name '._*' -type f -delete`.
 - **Decision:** the app now removes them itself at the end of every export (`ExportEngine.removeAppleDoubleFiles`), only below `<destination>/Music`, and only when the real file with the same name sits next to it. The summary shows how many were removed. Disk-level files (`.Spotlight-V100`, `.Trashes`, `.fseventsd`) are macOS's and are left alone.
+
+## 2026-12-02 — Speeding up repeat exports
+- **Finding:** re-running a 25 GB export reads every original and every copy in full to compare checksums (about an hour over USB).
+- **Decision — quick check (app default, CLI `--quick`):** a file already at the destination with the same size and a modification time within 2 seconds of the original is "already there" without reading either file. We copy the original's modification time onto each copy, so this matches files this app wrote. If size or time differ, the full SHA-256 comparison still runs, and differing content is a conflict (never overwritten). The engine's own default stays the full comparison so the tests and the CLI check stay strict.
+- **Trade-off:** the quick check cannot see silent corruption on the drive (same size and date, different bytes). The full comparison remains available (untick the option; CLI without `--quick`) for an occasional deep check, e.g. before a release or after a drive problem.
+- **Decision — verify-after-write is a switch** (`--no-verify`, app checkbox); default stays on.
+- **Testing without full runs:** use `--max-files`, a one- or two-artist selection in the app, dry runs, and spot `shasum` checks. Reserve full-library runs for milestones.
