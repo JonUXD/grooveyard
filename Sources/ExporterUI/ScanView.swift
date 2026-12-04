@@ -25,7 +25,7 @@ struct ScanView: View {
                        subtitle: "Start by scanning. This only reads track details and file locations.")
             VStack(alignment: .leading, spacing: 12) {
                 Text("Allow access to Music").font(.system(size: 16, weight: .semibold))
-                Text("macOS will ask whether Music Exporter may control Music. Click Allow. You can change this later in System Settings, under Privacy & Security, then Automation.")
+                Text("macOS will ask whether Grooveyard may control Music. Click Allow. You can change this later in System Settings, under Privacy & Security, then Automation.")
                     .font(.system(size: 14))
                     .foregroundColor(Theme.secondaryText)
                 Button("Scan Music Library") { model.scan() }

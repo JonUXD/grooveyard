@@ -79,3 +79,9 @@ Significant discoveries and decisions, newest last.
 - **Trade-off:** the quick check cannot see silent corruption on the drive (same size and date, different bytes). The full comparison remains available (untick the option; CLI without `--quick`) for an occasional deep check, e.g. before a release or after a drive problem.
 - **Decision — verify-after-write is a switch** (`--no-verify`, app checkbox); default stays on.
 - **Testing without full runs:** use `--max-files`, a one- or two-artist selection in the app, dry runs, and spot `shasum` checks. Reserve full-library runs for milestones.
+
+## 2026-12-04 — Name decided: Grooveyard
+- **Decision:** the app is called **Grooveyard** (working name "Music Exporter" retired). It can still be changed before the repo goes public; web search on 2026-12-03 found no Mac app or GitHub project with that name (a DJ and a royalty-free music album use it; a different Mac app is called "grooves"). Domain and exact GitHub names not checked.
+- **Decision:** wording says "player" / "MP3 player", not "USB stick": the destination is any folder, in practice usually an MP3 player that shows up as a drive. The icon (USB stick with a vinyl record) stays; the tagline is "Copy your Apple Music library to your MP3 player".
+- **Done:** window title, sidebar title and permission text in the app now say Grooveyard. Xcode project rename steps in `docs/XCODE_APP_SETUP.md`. Internal module names unchanged.
+- **Open:** README and licence, bundle identifier, GitHub repo name, public release.

@@ -45,7 +45,7 @@ private struct Sidebar: View {
                 Image(nsImage: NSApplication.shared.applicationIconImage)
                     .resizable()
                     .frame(width: 36, height: 36)
-                Text("Music Exporter").font(.system(size: 17, weight: .bold))
+                Text("Grooveyard").font(.system(size: 17, weight: .bold))
             }
             .padding(.bottom, 18)
 

@@ -57,3 +57,14 @@ Check or reset permission: System Settings > Privacy & Security > Automation. To
 - Do not add the package's source files to the Xcode project by hand; they come from the package dependency.
 - Keep the Xcode project under `App/`; commit it (`App/Music Exporter.xcodeproj` and the `App/Music Exporter` folder). Do not commit `xcuserdata` (Xcode ignores it normally; add it to `.gitignore` if it shows up in `git status`).
 - Changes to the screens or logic are made in `Sources/ExporterUI` and show up in both `swift run MusicExporterApp` and the Xcode app.
+
+## Renaming the app to Grooveyard (decided 2026-12-04)
+The Xcode project was created as "Music Exporter". To rename it:
+1. In Xcode, click the blue project icon at the top of the left list, click its name once more so it becomes editable, type `Grooveyard`, press Return, and accept the "Rename project content items" dialog (it renames the target and the scheme).
+2. Click the app target > Build Settings, search "Product Name" and set it to `Grooveyard` (if it is not already `$(TARGET_NAME)`). On the General tab set **Display Name** to `Grooveyard`.
+3. Set the **Bundle Identifier** (General tab) to something like `com.<yourname>.grooveyard`. Changing it makes macOS ask once more for permission to control Music.
+4. Info tab: change the Privacy - AppleEvents Sending Usage Description text to `Grooveyard reads your library from Music. Nothing is changed.`
+5. Product > Clean Build Folder (Shift+Cmd+K), then run (Cmd+R). If an old "Music Exporter.app" is installed in Applications, quit it and delete it.
+6. `scripts/build-dmg.sh` picks the new name up by itself: it produces `dist/Grooveyard-<version>.dmg`.
+
+The code module names (`ExporterCore`, `ExporterUI`, ...) and the `swift run MusicExporterApp` development command keep their names on purpose: they are internal and users never see them.

@@ -8,7 +8,7 @@ struct ExporterApp: App {
     @StateObject private var model = AppModel()
 
     var body: some Scene {
-        WindowGroup("Music Exporter") {
+        WindowGroup("Grooveyard") {
             RootView(model: model)
                 .onAppear { activateAsRegularApp() }
         }
