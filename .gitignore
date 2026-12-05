@@ -9,3 +9,9 @@ xcuserdata/
 build/
 dist/
 xcuserdata/
+.build/
+build/
+dist/
+xcuserdata/
+.DS_Store
+project_context
