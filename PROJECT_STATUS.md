@@ -1,9 +1,9 @@
-# PROJECT_STATUS
+# PROJECT_STATUS (Grooveyard)
 
-Updated: 2026-12-01 · Checkpoint 006 · Phase: Local MVP. Milestones 1–5 verified on the Mac; Xcode app target next
+Updated: 2026-12-04 · Checkpoint 007 · Phase: first public release. **v1.0.0 published** (unsigned dmg on GitHub Releases). Milestones 1–5 verified on the Mac; M6 partly done; M7 done except signing/notarisation.
 
 ## Environment (verified)
-macOS 26.7.3 (25G342), arm64 · Xcode 27.2 (27B52) · Swift 6.3.3 · repo: github.com/JonUXD/apple-music-exporter (private), branch `main`.
+macOS 26.7.3 (25G342), arm64 · Xcode 27.2 (27B52) · Swift 6.3.3 · repo: github.com/JonUXD/grooveyard, branch `main` (made public after the release test; see log).
 
 ## Status by component
 | Component | Files | Status |
@@ -19,7 +19,12 @@ macOS 26.7.3 (25G342), arm64 · Xcode 27.2 (27B52) · Swift 6.3.3 · repo: githu
 | CLI | `Sources/music-scan/main.swift` | **Verified**: counts, unavailable reasons, folders, plan file, split-album report, `--export-to` dry run and `--copy` with `--max-files`. The destination folder must already exist (by design). |
 | Safe copier | `Sources/ExporterEngine/*`, `Tests/ExporterEngineTests/*` | **Verified 2026-12-01**: 26 engine tests pass (70 tests in total, 0 failures). Real batch of 20 files copied to `/tmp/export-test`; a second run reported all 20 "already present" (same size and SHA-256 as the sources); artwork present in copies. Not tried by choice: the overlap-guard command on the real library (covered by unit tests). |
 | SwiftUI app (M5) | `Sources/ExporterUI/*`, `Sources/MusicExporterApp/*`, `Sources/ExporterCore/LibrarySelection.swift`, `PlanTree.swift` | **Verified 2026-12-02**: built with no errors on the first try, all tests pass (0 failures), and the developer tried the four screens in `swift run MusicExporterApp`. Run with `swift run MusicExporterApp` (the command does not return while the window is open). |
-| Xcode app target, `.app`, `.dmg`, user README | — | Not started (steps in checkpoint 006) |
+| Xcode app target (`App/`) | `App/Music Exporter/Grooveyard.xcodeproj` | **Verified 2026-12-02**: builds and runs; the Automation prompt appeared and the scan worked inside the real app (the osascript child-process risk did not materialise). Renamed to Grooveyard 2026-12-04. Steps: `docs/XCODE_APP_SETUP.md`. |
+| App icon | `assets/icon/*` | Draft 1 (USB stick with a vinyl record) in use; `AppIcon.icon` via Icon Composer. Needed the Xcode Metal Toolchain component. |
+| Export memory fix | `Sources/ExporterEngine/*` | **Verified**: a 25 GB export used about 29 GB of memory before (autorelease pool never drained); fixed with `autoreleasepool` per chunk and per file. A full export then finished normally. |
+| Quick compare, timing, `._` cleanup | `ExportEngine.swift`, `AppModel.swift`, `ExportView.swift` | **Verified**: 73 tests pass. Real repeat export of 2882 files to the USB drive with the quick check on took about 1 s. The `._` helper files macOS wrote on the drive (one per file) are removed at the end of each export. |
+| `.dmg` build | `scripts/build-dmg.sh`, `VERSION`, `docs/RELEASING.md` | **Verified**: builds `dist/Grooveyard-<version>.dmg`, ad hoc signed (not notarised). Installed and ran from Applications. |
+| User README, licence | `README.md`, `LICENSE` (MIT), `docs/DEVELOPING.md` | Written; README has no screenshot yet. |
 | UI mockup | clickable artifact (not in repo) | Approved 2026-11-30: Scan, Select (folder style builder), Preview, Export |
 
 ## Real-library findings (first Swift scans, 2026-11-30)
@@ -39,8 +44,12 @@ macOS 26.7.3 (25G342), arm64 · Xcode 27.2 (27B52) · Swift 6.3.3 · repo: githu
 - Cause of the earlier `unknown` no-location tracks (missing file vs streaming) was never confirmed; PoC does not yet read the track `kind`. The library currently has no unavailable tracks, so the "unavailable" path needs a synthetic or temporary test case.
 - Embedded artwork: source files have none; Music shows artwork from its own cache. Exported copies carry only embedded art (see log).
 - Deployment target is now macOS 13 (needed for SwiftUI `windowResizability`, `Format` styles). Provisional.
-- Open risk: Automation prompt attribution when the osascript child process runs inside a signed `.app` (check in the Xcode build, M5/M7).
+- Resolved: Automation prompt works in the Xcode build and the installed dmg app.
+- Unsigned release: users must use System Settings > Privacy & Security > Open Anyway on first launch.
+- Git history was rewritten on 2026-12-04 to replace a private email with the GitHub noreply address; the repo was recreated as `grooveyard` and the old one deleted.
 
 ## Next task
-1. Create the Xcode app target (checkpoint 006) and test the Automation prompt there.
-2. M6: full-library test against spec section 11 (including `shasum -a 256` comparisons on a larger batch and a real player). M7: sign, notarise, `.dmg`.
+1. Make the repo public (if not yet), test the download from the Releases page as a stranger, add the About text and topics.
+2. M6 leftovers: `shasum -a 256` spot check on the player's copies; play tracks on the real MP3 player; check whether the player shows odd folders; record results here.
+3. README screenshot; fix anything the first users report.
+4. Later: signing and notarisation if the project gets a paid developer account.

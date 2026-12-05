@@ -85,3 +85,9 @@ Significant discoveries and decisions, newest last.
 - **Decision:** wording says "player" / "MP3 player", not "USB stick": the destination is any folder, in practice usually an MP3 player that shows up as a drive. The icon (USB stick with a vinyl record) stays; the tagline is "Copy your Apple Music library to your MP3 player".
 - **Done:** window title, sidebar title and permission text in the app now say Grooveyard. Xcode project rename steps in `docs/XCODE_APP_SETUP.md`. Internal module names unchanged.
 - **Open:** README and licence, bundle identifier, GitHub repo name, public release.
+
+## 2026-12-04 — Release 1.0.0
+- Published v1.0.0 on GitHub Releases: unsigned, ad-hoc-signed `Grooveyard-1.0.0.dmg`; users do the one-time "Open Anyway". No paid Apple account used.
+- Licence: MIT. Copyright holder: the developer's name.
+- Privacy decision: commits use the GitHub noreply email. History was rewritten (`git filter-branch`) before the repo was published; the repository was recreated as `grooveyard` and the old private repository deleted so the old email does not remain on GitHub.
+- Wording decision: the README and app talk about an "MP3 player"; the destination is any existing folder.
